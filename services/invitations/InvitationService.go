@@ -360,14 +360,11 @@ func (s *InvitationService) ConfirmRSVPWithAccess(access PublicAccess, prettyTok
 		_ = s.logRepo.CreateInvitationLog(&models.InvitationLog{
 			InvitationID: accessToken.InvitationID,
 			Channel:      "rsvp",
-			Action:       "confirmed",
+			Action:       status,
 			Status:       status,
-			Response: fmt.Sprintf(
-				"RSVP confirmed via %s with pretty_token %s, guest_count=%d",
-				method, prettyToken, guestCount,
-			),
-			Timestamp: now,
-			CreatedAt: now,
+			Response:     fmt.Sprintf("RSVP %s via %s with guest_count=%d", status, method, guestCount),
+			Timestamp:    now,
+			CreatedAt:    now,
 		})
 	}
 	return &RSVPConfirmationResult{

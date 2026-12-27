@@ -73,7 +73,7 @@ requires an explicit HTTP(S) preview URL before QA can start.
 
 | File | Purpose |
 |------|---------|
-| `InvitationService.go` | Send/track invitations, RSVP logic. `ConfirmRSVPWithResult` stores `rsvp_method` only as `web` or `app` (anything else, `host` included, becomes `web`) and clears the guest's door check-in provenance. |
+| `InvitationService.go` | Send/track invitations, RSVP logic. `ConfirmRSVPWithResult` stores `rsvp_method` only as `web` or `app` (anything else, `host` included, becomes `web`) and clears the guest's door check-in provenance. The RSVP log uses the normalized guest answer for both `action` and `status`. Its response includes the answer, method and guest count without invitation tokens. |
 
 ### Clients Domain (`services/clients/`)
 
