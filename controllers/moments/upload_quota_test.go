@@ -3,6 +3,7 @@ package moments
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"strconv"
 	"testing"
@@ -53,7 +54,8 @@ func useKeyedCounter(t *testing.T) *keyedUploadCounter {
 // uploadCtx is a request from ip, optionally with an X-Upload-Device-Id.
 func uploadCtx(ip, deviceID string) echo.Context {
 	c, _ := newEchoCtx(http.MethodPost, "/upload", "")
-	c.Request().Header.Set(echo.HeaderXRealIP, ip)
+	// Direct test requests have no trusted proxy. Use the peer address for IPv4 and IPv6.
+	c.Request().RemoteAddr = net.JoinHostPort(ip, "1234")
 	if deviceID != "" {
 		c.Request().Header.Set(UploadDeviceIDHeader, deviceID)
 	}
