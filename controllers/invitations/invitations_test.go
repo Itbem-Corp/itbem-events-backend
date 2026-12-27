@@ -169,7 +169,11 @@ type mockLogRepo struct {
 	LastLogs         []models.InvitationLog
 }
 
-func (m *mockLogRepo) CreateInvitationLog(log *models.InvitationLog) error { return nil }
+func (m *mockLogRepo) CreateInvitationLog(log *models.InvitationLog) error {
+	m.LastLogs = append(m.LastLogs, *log)
+	return nil
+}
+
 func (m *mockLogRepo) CreateManyInvitationLogs(logs []models.InvitationLog) error {
 	m.CreateManyCalled = true
 	m.LastLogs = logs
@@ -1178,6 +1182,61 @@ func TestGetInvitationByToken_QueryInvitationTokenAlias_Returns200(t *testing.T)
 
 	assert.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, "INV/123", capturedToken)
+}
+
+func TestConfirmRSVP_MessageAndLogMatchGuestStatus(t *testing.T) {
+	const raw, pretty = "qa-raw-access-token", "QAOPEN01"
+	for _, tc := range []struct {
+		status, body, response string
+	}{
+		{"confirmed", `{"pretty_token":"QAOPEN01","status":"confirmed","guest_count":2}`, "RSVP confirmed via web with guest_count=2"},
+		{"declined", `{"token":"qa-raw-access-token","status":" DECLINED ","method":"APP","guest_count":0}`, "RSVP declined via app with guest_count=0"},
+		{"pending", `{"pretty_token":"QAOPEN01","status":"pending","method":"host","guest_count":0}`, "RSVP pending via web with guest_count=0"},
+	} {
+		t.Run(tc.status, func(t *testing.T) {
+			token := &models.InvitationAccessToken{
+				ID: uuid.Must(uuid.NewV4()), InvitationID: uuid.Must(uuid.NewV4()), Token: raw, PrettyToken: pretty,
+			}
+			tokens := &mockTokenRepo{
+				GetByTokenFunc: func(value string) (*models.InvitationAccessToken, error) {
+					if value == raw {
+						return token, nil
+					}
+					return nil, nil
+				},
+				GetByPrettyTokenFunc: func(value string) (*models.InvitationAccessToken, error) {
+					require.Equal(t, pretty, value)
+					return token, nil
+				},
+			}
+			logs := &mockLogRepo{}
+			orig := invitationSvc
+			invitationSvc = invitationsService.NewInvitationService(&mockInvRepo{}, &mockGuestRepo{}, tokens, logs, &mockCacheRepo{})
+			t.Cleanup(func() { invitationSvc = orig })
+
+			c, rec := newEchoCtx(http.MethodPost, "/api/invitations/rsvp", tc.body)
+			require.NoError(t, ConfirmRSVP(c))
+			require.Equal(t, http.StatusOK, rec.Code)
+			var payload struct {
+				Message string                        `json:"message"`
+				Data    dtos.RSVPConfirmationResponse `json:"data"`
+			}
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
+			assert.Equal(t, tc.status, payload.Data.Guest.RSVPStatus)
+			assert.Equal(t, "RSVP "+tc.status, payload.Message)
+			assert.Equal(t, pretty, payload.Data.PrettyToken)
+			assert.NotContains(t, rec.Body.String(), raw)
+
+			require.Len(t, logs.LastLogs, 1)
+			entry := logs.LastLogs[0]
+			assert.Equal(t, "rsvp", entry.Channel)
+			assert.Equal(t, tc.status, entry.Status)
+			assert.Equal(t, tc.status, entry.Action)
+			assert.Equal(t, tc.response, entry.Response)
+			assert.NotContains(t, entry.Response, raw)
+			assert.NotContains(t, entry.Response, pretty)
+		})
+	}
 }
 
 func TestConfirmRSVP_DeclinedStatus_Returns200(t *testing.T) {

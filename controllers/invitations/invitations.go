@@ -291,5 +291,5 @@ func ConfirmRSVP(c echo.Context) error {
 		return utils.Error(c, http.StatusInternalServerError, "No pudimos guardar tu respuesta. Intenta de nuevo en unos minutos.", "rsvp_save_failed")
 	}
 
-	return utils.Success(c, http.StatusOK, "RSVP confirmed", dtos.NewRSVPConfirmationResponse(confirmation.Guest, confirmation.PrettyToken))
+	return utils.Success(c, http.StatusOK, "RSVP "+confirmation.Guest.RSVPStatus, dtos.NewRSVPConfirmationResponse(confirmation.Guest, confirmation.PrettyToken))
 }

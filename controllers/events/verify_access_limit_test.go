@@ -3,6 +3,7 @@ package events
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"testing"
 	"time"
@@ -51,7 +52,8 @@ func setupVerifyAccessLimitTest(t *testing.T) uuid.UUID {
 func verifyAccessFrom(t *testing.T, ip, password string) (int, string, http.Header) {
 	t.Helper()
 	c, rec := newEchoCtx(http.MethodPost, "/api/events/evento/verify-access", fmt.Sprintf(`{"password":%q}`, password))
-	c.Request().Header.Set("X-Real-IP", ip)
+	// Direct test requests have no trusted proxy. Use the peer address for IPv4 and IPv6.
+	c.Request().RemoteAddr = net.JoinHostPort(ip, "1234")
 	c.SetParamNames("identifier")
 	c.SetParamValues("evento")
 	require.NoError(t, VerifyEventAccess(c))
